@@ -1,0 +1,211 @@
+{
+  "active": false,
+  "connections": {
+    "Aggregate — Juntar": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "HTTP — Resumo",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "HTTP — Resumo": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Twilio — Enviar resumo",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Schedule — Dias úteis 8h": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Sheets — Ler conversas",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Sheets — Ler conversas": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Aggregate — Juntar",
+            "type": "main"
+          }
+        ]
+      ]
+    }
+  },
+  "name": "A-LIST — Fluxo 6: Resumo da manhã",
+  "nodes": [
+    {
+      "id": "f6a7b8c9-0000-4000-8000-000000000000",
+      "name": "Sticky Note",
+      "parameters": {
+        "color": 4,
+        "content": "## A-LIST — Fluxo 6: Resumo da manhã\n\n**O que faz:** dias úteis às 8h, lê as conversas da planilha, resume em 5 linhas (novas conversas, agendamentos, follow-ups devidos, urgências) e manda o digest por SMS ao dono. É o 'resumo do dia chega antes de você abrir o computador'.\n\n**Para conectar:** 1) Credencial Gemini no nó de resumo. 2) Credencial Twilio no nó de envio; troque +15550000001 pelo número Twilio e +15550000000 pelo número do dono. 3) Nó Sheets: planilha 'A-LIST — Conversas', mesma do fluxo 2.",
+        "height": 300,
+        "width": 360
+      },
+      "position": [
+        -20,
+        -120
+      ],
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1
+    },
+    {
+      "id": "f6a7b8c9-0001-4000-8000-000000000001",
+      "name": "Schedule — Dias úteis 8h",
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "expression": "0 8 * * 1-5",
+              "field": "cronExpression"
+            }
+          ]
+        }
+      },
+      "position": [
+        0,
+        320
+      ],
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2
+    },
+    {
+      "id": "f6a7b8c9-0002-4000-8000-000000000002",
+      "name": "Sheets — Ler conversas",
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "cachedResultName": "A-LIST — Conversas",
+          "cachedResultUrl": "",
+          "mode": "id",
+          "value": "COLE_AQUI_O_ID_DA_PLANILHA"
+        },
+        "operation": "read",
+        "options": {},
+        "resource": "sheet",
+        "sheetName": {
+          "__rl": true,
+          "cachedResultName": "Conversas",
+          "cachedResultUrl": "",
+          "mode": "list",
+          "value": "Conversas"
+        }
+      },
+      "position": [
+        280,
+        320
+      ],
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4
+    },
+    {
+      "id": "f6a7b8c9-0003-4000-8000-000000000003",
+      "name": "Aggregate — Juntar",
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "options": {}
+      },
+      "position": [
+        560,
+        320
+      ],
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1
+    },
+    {
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "ED5zgmQMVeCz7QZP",
+          "name": "Gemini API Key"
+        }
+      },
+      "id": "f6a7b8c9-0004-4000-8000-000000000004",
+      "name": "HTTP — Resumo",
+      "parameters": {
+        "authentication": "genericCredentialType",
+        "contentType": "json",
+        "genericAuthType": "httpHeaderAuth",
+        "jsonBody": "={\n  \"model\": \"gemini-2.5-flash\",\n  \"temperature\": 0.3,\n  \"max_tokens\": 250,\n  \"messages\": [\n    {\"role\": \"system\", \"content\": \"You are the A-LIST morning summary agent. Write a 5-line morning digest in English for the owner of a home-services company. Include: new conversations, bookings made, follow-ups due, anything urgent. Output only the digest, 5 short lines, no fluff. If there is nothing new, say so in one line.\"},\n    {\"role\": \"user\", \"content\": \"Conversations data: \" + JSON.stringify($json)}\n  ]\n}",
+        "method": "POST",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 20000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "url": "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
+      },
+      "position": [
+        840,
+        320
+      ],
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2
+    },
+    {
+      "id": "f6a7b8c9-0005-4000-8000-000000000005",
+      "name": "Twilio — Enviar resumo",
+      "parameters": {
+        "authentication": "genericCredentialType",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "From",
+              "value": "+15550000001"
+            },
+            {
+              "name": "To",
+              "value": "+15550000000"
+            },
+            {
+              "name": "Body",
+              "value": "={{ $json.choices[0].message.content }}"
+            }
+          ]
+        },
+        "contentType": "form-urlencoded",
+        "genericAuthType": "httpBasicAuth",
+        "method": "POST",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 15000
+        },
+        "sendBody": true,
+        "url": "https://api.twilio.com/2010-04-01/Accounts/ACXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX/Messages.json"
+      },
+      "position": [
+        1120,
+        320
+      ],
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2
+    }
+  ],
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

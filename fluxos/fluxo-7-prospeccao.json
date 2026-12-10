@@ -1,0 +1,289 @@
+{
+  "active": false,
+  "connections": {
+    "HTTP — Rascunho abordagem": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Set — Draft",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "IF — Para auditar": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "HTTP — Rascunho abordagem",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Schedule — Dias úteis 7h": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Sheets — Ler prospects",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Set — Draft": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Sheets — Atualizar prospect",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Sheets — Ler prospects": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "IF — Para auditar",
+            "type": "main"
+          }
+        ]
+      ]
+    }
+  },
+  "name": "A-LIST — Fluxo 7: Prospecção",
+  "nodes": [
+    {
+      "id": "a7b8c9d0-0000-4000-8000-000000000000",
+      "name": "Sticky Note",
+      "parameters": {
+        "color": 4,
+        "content": "## A-LIST — Fluxo 7: Prospecção\n\n**O que faz:** dias úteis às 7h, lê a planilha de prospects com status 'para auditar', escreve um rascunho de abordagem personalizado para cada um e deixa pronto para aprovação. NADA é enviado automaticamente — o dono revisa os rascunhos na planilha e envia.\n\n**Antes de ativar, crie a planilha 'A-LIST — Prospects'** com as colunas: Empresa | Ofício | Cidade | Site | Achado | Status | Rascunho. A coluna 'Achado' é o que o Agente de Leads encontrou na auditoria (ex: 'sem perfil no Google, telefone cai no voicemail'). Sem achado real, sem mensagem.\n\n**Para conectar:** 1) Credencial Gemini no nó de rascunho. 2) Nós Sheets: planilha 'A-LIST — Prospects'.",
+        "height": 340,
+        "width": 360
+      },
+      "position": [
+        -20,
+        -120
+      ],
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1
+    },
+    {
+      "id": "a7b8c9d0-0001-4000-8000-000000000001",
+      "name": "Schedule — Dias úteis 7h",
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "expression": "0 7 * * 1-5",
+              "field": "cronExpression"
+            }
+          ]
+        }
+      },
+      "position": [
+        0,
+        320
+      ],
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2
+    },
+    {
+      "id": "a7b8c9d0-0002-4000-8000-000000000002",
+      "name": "Sheets — Ler prospects",
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "cachedResultName": "A-LIST — Prospects",
+          "cachedResultUrl": "",
+          "mode": "id",
+          "value": "COLE_AQUI_O_ID_DA_PLANILHA"
+        },
+        "operation": "read",
+        "options": {},
+        "resource": "sheet",
+        "sheetName": {
+          "__rl": true,
+          "cachedResultName": "Prospects",
+          "cachedResultUrl": "",
+          "mode": "list",
+          "value": "Prospects"
+        }
+      },
+      "position": [
+        280,
+        320
+      ],
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4
+    },
+    {
+      "id": "a7b8c9d0-0003-4000-8000-000000000003",
+      "name": "IF — Para auditar",
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "cond-audit",
+              "leftValue": "={{ $json.Status }}",
+              "operator": {
+                "operation": "equals",
+                "type": "string"
+              },
+              "rightValue": "para auditar"
+            }
+          ],
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          }
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "position": [
+        560,
+        320
+      ],
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2
+    },
+    {
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "ED5zgmQMVeCz7QZP",
+          "name": "Gemini API Key"
+        }
+      },
+      "id": "a7b8c9d0-0004-4000-8000-000000000004",
+      "name": "HTTP — Rascunho abordagem",
+      "parameters": {
+        "authentication": "genericCredentialType",
+        "contentType": "json",
+        "genericAuthType": "httpHeaderAuth",
+        "jsonBody": "={\n  \"model\": \"gemini-2.5-flash\",\n  \"temperature\": 0.7,\n  \"max_tokens\": 180,\n  \"messages\": [\n    {\"role\": \"system\", \"content\": \"You are the A-LIST lead agent. Write ONE short personal outreach message in English (max 3 sentences) to a local home-service business. Name the specific problem found in the audit notes. Offer the A-LIST fix (AI receptionist + missed-call text-back) and a 15-minute demo. Never invent facts. Output only the message, no quotes.\"},\n    {\"role\": \"user\", \"content\": \"Business: \" + $json.Empresa + \". Trade: \" + $json['Ofício'] + \". City: \" + $json.Cidade + \". Audit notes: \" + $json.Achado}\n  ]\n}",
+        "method": "POST",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 20000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "url": "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
+      },
+      "position": [
+        840,
+        320
+      ],
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2
+    },
+    {
+      "id": "a7b8c9d0-0005-4000-8000-000000000005",
+      "name": "Set — Draft",
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "set-draft",
+              "name": "draft",
+              "type": "string",
+              "value": "={{ $json.choices[0].message.content }}"
+            },
+            {
+              "id": "set-empresa",
+              "name": "empresa",
+              "type": "string",
+              "value": "={{ $('Sheets — Ler prospects').item.json.Empresa }}"
+            }
+          ]
+        },
+        "duplicateItem": false,
+        "mode": "manual",
+        "options": {}
+      },
+      "position": [
+        1120,
+        320
+      ],
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4
+    },
+    {
+      "id": "a7b8c9d0-0006-4000-8000-000000000006",
+      "name": "Sheets — Atualizar prospect",
+      "parameters": {
+        "columns": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [
+            "Empresa"
+          ],
+          "schema": [
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Status",
+              "id": "Status",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Rascunho",
+              "id": "Rascunho",
+              "required": false,
+              "type": "string"
+            }
+          ],
+          "value": {
+            "Rascunho": "={{ $json.draft }}",
+            "Status": "rascunho pronto"
+          }
+        },
+        "documentId": {
+          "__rl": true,
+          "cachedResultName": "A-LIST — Prospects",
+          "cachedResultUrl": "",
+          "mode": "id",
+          "value": "COLE_AQUI_O_ID_DA_PLANILHA"
+        },
+        "operation": "update",
+        "options": {},
+        "resource": "sheet",
+        "sheetName": {
+          "__rl": true,
+          "cachedResultName": "Prospects",
+          "cachedResultUrl": "",
+          "mode": "list",
+          "value": "Prospects"
+        }
+      },
+      "position": [
+        1400,
+        320
+      ],
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4
+    }
+  ],
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

@@ -1,0 +1,752 @@
+{
+  "active": false,
+  "connections": {
+    "HTTP — Crítico": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Set — Avaliação",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "HTTP — Redator": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Set — Rascunho",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "HTTP — Router": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Set — Intenção",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "IF — Passou?": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Twilio — Enviar resposta",
+            "type": "main"
+          }
+        ],
+        [
+          {
+            "index": 0,
+            "node": "Twilio — Avisar dono",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Set — Avaliação": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "IF — Passou?",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Set — Dados da mensagem": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "HTTP — Router",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Set — Intenção": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "HTTP — Redator",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Set — Rascunho": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "HTTP — Crítico",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Twilio — Avisar dono": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Sheets — Registrar revisão",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Twilio — Enviar resposta": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Sheets — Registrar enviada",
+            "type": "main"
+          }
+        ]
+      ]
+    },
+    "Webhook — SMS recebido": {
+      "main": [
+        [
+          {
+            "index": 0,
+            "node": "Set — Dados da mensagem",
+            "type": "main"
+          }
+        ]
+      ]
+    }
+  },
+  "name": "A-LIST — Fluxo 2: Roteador + Crítico (SMS)",
+  "nodes": [
+    {
+      "id": "b2c3d4e5-0000-4000-8000-000000000000",
+      "name": "Sticky Note",
+      "parameters": {
+        "color": 4,
+        "content": "## A-LIST — Fluxo 2: Roteador + Crítico (SMS)\n\n**Padrões aplicados (do prompt de arquitetura salvo em ~/workspace/prompts/agentes-ia-prompts-e-fluxos.md):**\n- **Routing:** o Router classifica todo SMS recebido (NEW_JOB / FOLLOW_UP / COMPLAINT / PARTNER / GENERAL).\n- **Evaluator-Optimizer:** o Redator escreve a resposta e o Crítico avalia (Accuracy, Tone, Formatting). PASS envia; FAIL vai para revisão humana.\n- **Regra de ouro:** nada é enviado sem aprovação — o Crítico é a aprovação automática, e o FAIL chama o dono.\n\n**Para conectar (nesta ordem):**\n1. Twilio: no número, configure o webhook de Messaging para a URL de Production deste nó Webhook.\n2. Credencial Gemini (header Authorization: Bearer SUA_CHAVE) nos 3 nós HTTP.\n3. Credencial Twilio (Basic Auth: Account SID + Auth Token) nos 2 nós Twilio.\n4. No nó 'Twilio — Avisar dono': troque +15550000000 pelo número do dono.\n5. Nos nós Google Sheets: selecione a planilha 'A-LIST — Conversas' (colunas: Data | Telefone | Intenção | Mensagem | Resposta | Status | Feedback do crítico). Se um nó mostrar erro na importação, apague ele — o SMS continua funcionando.\n\n**Nota:** voz (recepcionista falando ao telefone) precisa de uma plataforma de voz (Retell, Vapi, Goodcall). O n8n orquestra; a plataforma fala. Este fluxo cobre o SMS, que é onde o cliente escreve.\n\n**Teste:** envie um SMS para o número Twilio. A resposta deve chegar; uma reclamação deve gerar aviso ao dono.",
+        "height": 460,
+        "width": 360
+      },
+      "position": [
+        -20,
+        -120
+      ],
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1
+    },
+    {
+      "id": "b2c3d4e5-0001-4000-8000-000000000001",
+      "name": "Webhook — SMS recebido",
+      "parameters": {
+        "httpMethod": "POST",
+        "options": {},
+        "path": "alist-sms-in",
+        "responseMode": "onReceived"
+      },
+      "position": [
+        0,
+        320
+      ],
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "webhookId": "alist-sms-in"
+    },
+    {
+      "id": "b2c3d4e5-0002-4000-8000-000000000002",
+      "name": "Set — Dados da mensagem",
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "set-caller",
+              "name": "caller_phone",
+              "type": "string",
+              "value": "={{ $json.body.From }}"
+            },
+            {
+              "id": "set-company-number",
+              "name": "company_number",
+              "type": "string",
+              "value": "={{ $json.body.To }}"
+            },
+            {
+              "id": "set-body",
+              "name": "body",
+              "type": "string",
+              "value": "={{ $json.body.Body }}"
+            },
+            {
+              "id": "set-sid",
+              "name": "sid",
+              "type": "string",
+              "value": "={{ $json.body.MessageSid }}"
+            },
+            {
+              "id": "set-date",
+              "name": "date",
+              "type": "string",
+              "value": "={{ $now.toISO() }}"
+            }
+          ]
+        },
+        "duplicateItem": false,
+        "mode": "manual",
+        "options": {}
+      },
+      "position": [
+        280,
+        320
+      ],
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4
+    },
+    {
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "ED5zgmQMVeCz7QZP",
+          "name": "Gemini API Key"
+        }
+      },
+      "id": "b2c3d4e5-0003-4000-8000-000000000003",
+      "name": "HTTP — Router",
+      "parameters": {
+        "authentication": "genericCredentialType",
+        "contentType": "json",
+        "genericAuthType": "httpHeaderAuth",
+        "jsonBody": "={\n  \"model\": \"gemini-2.5-flash\",\n  \"temperature\": 0,\n  \"response_format\": {\"type\": \"json_object\"},\n  \"messages\": [\n    {\"role\": \"system\", \"content\": \"You are a routing coordinator. Analyze the incoming SMS and classify it into exactly one category: NEW_JOB, FOLLOW_UP, COMPLAINT, PARTNER, GENERAL. Do not answer the question. Output only a valid JSON object: {\\\"intent\\\": \\\"CATEGORY\\\", \\\"summary\\\": \\\"1-sentence summary\\\"}. If ambiguous, default to GENERAL.\"},\n    {\"role\": \"user\", \"content\": $json.body}\n  ]\n}",
+        "method": "POST",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 20000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "url": "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
+      },
+      "position": [
+        560,
+        320
+      ],
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2
+    },
+    {
+      "id": "b2c3d4e5-0004-4000-8000-000000000004",
+      "name": "Set — Intenção",
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "set-intent",
+              "name": "intent",
+              "type": "string",
+              "value": "={{ JSON.parse($json.choices[0].message.content).intent }}"
+            },
+            {
+              "id": "set-summary",
+              "name": "summary",
+              "type": "string",
+              "value": "={{ JSON.parse($json.choices[0].message.content).summary }}"
+            }
+          ]
+        },
+        "duplicateItem": false,
+        "mode": "manual",
+        "options": {}
+      },
+      "position": [
+        840,
+        320
+      ],
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4
+    },
+    {
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "ED5zgmQMVeCz7QZP",
+          "name": "Gemini API Key"
+        }
+      },
+      "id": "b2c3d4e5-0005-4000-8000-000000000005",
+      "name": "HTTP — Redator",
+      "parameters": {
+        "authentication": "genericCredentialType",
+        "contentType": "json",
+        "genericAuthType": "httpHeaderAuth",
+        "jsonBody": "={\n  \"model\": \"gemini-2.5-flash\",\n  \"temperature\": 0.7,\n  \"max_tokens\": 150,\n  \"messages\": [\n    {\"role\": \"system\", \"content\": \"You are the A-LIST receptionist (home services: HVAC, plumbing, electrical, roofing, painting, carpentry, repairs; MA, NJ, NYC). Draft ONE short SMS reply, max 2 sentences, in the language of the incoming message (English or Portuguese). If the intent is COMPLAINT, apologize briefly and say a person will call back shortly. If NEW_JOB, ask what service is needed and whether it is urgent, and offer to book a visit. Never invent prices, times or promises. Output only the reply text, no quotes.\"},\n    {\"role\": \"user\", \"content\": \"Intent: \" + $json.intent + \". Summary: \" + $json.summary + \". Message: \" + $('Set — Dados da mensagem').item.json.body}\n  ]\n}",
+        "method": "POST",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 20000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "url": "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
+      },
+      "position": [
+        1120,
+        320
+      ],
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2
+    },
+    {
+      "id": "b2c3d4e5-0006-4000-8000-000000000006",
+      "name": "Set — Rascunho",
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "set-draft",
+              "name": "draft",
+              "type": "string",
+              "value": "={{ $json.choices[0].message.content }}"
+            }
+          ]
+        },
+        "duplicateItem": false,
+        "mode": "manual",
+        "options": {}
+      },
+      "position": [
+        1400,
+        320
+      ],
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4
+    },
+    {
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "ED5zgmQMVeCz7QZP",
+          "name": "Gemini API Key"
+        }
+      },
+      "id": "b2c3d4e5-0007-4000-8000-000000000007",
+      "name": "HTTP — Crítico",
+      "parameters": {
+        "authentication": "genericCredentialType",
+        "contentType": "json",
+        "genericAuthType": "httpHeaderAuth",
+        "jsonBody": "={\n  \"model\": \"gemini-2.5-flash\",\n  \"temperature\": 0,\n  \"response_format\": {\"type\": \"json_object\"},\n  \"messages\": [\n    {\"role\": \"system\", \"content\": \"You are a strict quality assurance reviewer. Evaluate the provided draft SMS reply against these criteria: Accuracy (no invented prices, times, promises or facts), Tone (direct, warm, no jargon), Formatting (max 2 sentences, one message). Output only a valid JSON object: {\\\"status\\\": \\\"PASS\\\" or \\\"FAIL\\\", \\\"feedback\\\": \\\"bullet points of exact fixes needed, or empty if PASS\\\"}. Do not rewrite the draft yourself.\"},\n    {\"role\": \"user\", \"content\": \"Draft: \" + $json.draft}\n  ]\n}",
+        "method": "POST",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 20000
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "url": "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
+      },
+      "position": [
+        1680,
+        320
+      ],
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2
+    },
+    {
+      "id": "b2c3d4e5-0008-4000-8000-000000000008",
+      "name": "Set — Avaliação",
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "set-status",
+              "name": "status",
+              "type": "string",
+              "value": "={{ JSON.parse($json.choices[0].message.content).status }}"
+            },
+            {
+              "id": "set-feedback",
+              "name": "feedback",
+              "type": "string",
+              "value": "={{ JSON.parse($json.choices[0].message.content).feedback }}"
+            },
+            {
+              "id": "set-draft2",
+              "name": "draft",
+              "type": "string",
+              "value": "={{ $('Set — Rascunho').item.json.draft }}"
+            }
+          ]
+        },
+        "duplicateItem": false,
+        "mode": "manual",
+        "options": {}
+      },
+      "position": [
+        1960,
+        320
+      ],
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4
+    },
+    {
+      "id": "b2c3d4e5-0009-4000-8000-000000000009",
+      "name": "IF — Passou?",
+      "parameters": {
+        "conditions": {
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "cond-pass",
+              "leftValue": "={{ $json.status }}",
+              "operator": {
+                "operation": "equals",
+                "type": "string"
+              },
+              "rightValue": "PASS"
+            }
+          ],
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          }
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "position": [
+        2240,
+        320
+      ],
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2
+    },
+    {
+      "id": "b2c3d4e5-0010-4000-8000-000000000010",
+      "name": "Twilio — Enviar resposta",
+      "parameters": {
+        "authentication": "genericCredentialType",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "From",
+              "value": "={{ $('Set — Dados da mensagem').item.json.company_number }}"
+            },
+            {
+              "name": "To",
+              "value": "={{ $('Set — Dados da mensagem').item.json.caller_phone }}"
+            },
+            {
+              "name": "Body",
+              "value": "={{ $('Set — Avaliação').item.json.draft }}"
+            }
+          ]
+        },
+        "contentType": "form-urlencoded",
+        "genericAuthType": "httpBasicAuth",
+        "method": "POST",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 15000
+        },
+        "sendBody": true,
+        "url": "https://api.twilio.com/2010-04-01/Accounts/ACXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX/Messages.json"
+      },
+      "position": [
+        2520,
+        180
+      ],
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2
+    },
+    {
+      "id": "b2c3d4e5-0011-4000-8000-000000000011",
+      "name": "Sheets — Registrar enviada",
+      "parameters": {
+        "columns": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [
+            "Telefone"
+          ],
+          "schema": [
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Data",
+              "id": "Data",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Telefone",
+              "id": "Telefone",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Intenção",
+              "id": "Intenção",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Mensagem",
+              "id": "Mensagem",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Resposta",
+              "id": "Resposta",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Status",
+              "id": "Status",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Feedback do crítico",
+              "id": "Feedback do crítico",
+              "required": false,
+              "type": "string"
+            }
+          ],
+          "value": {
+            "Data": "={{ $('Set — Dados da mensagem').item.json.date }}",
+            "Feedback do crítico": "={{ $('Set — Avaliação').item.json.feedback }}",
+            "Intenção": "={{ $('Set — Intenção').item.json.intent }}",
+            "Mensagem": "={{ $('Set — Dados da mensagem').item.json.body }}",
+            "Resposta": "={{ $('Set — Avaliação').item.json.draft }}",
+            "Status": "sent",
+            "Telefone": "={{ $('Set — Dados da mensagem').item.json.caller_phone }}"
+          }
+        },
+        "documentId": {
+          "__rl": true,
+          "cachedResultName": "A-LIST — Conversas",
+          "cachedResultUrl": "",
+          "mode": "id",
+          "value": "COLE_AQUI_O_ID_DA_PLANILHA"
+        },
+        "operation": "append",
+        "options": {},
+        "resource": "sheet",
+        "sheetName": {
+          "__rl": true,
+          "cachedResultName": "Conversas",
+          "cachedResultUrl": "",
+          "mode": "list",
+          "value": "Conversas"
+        }
+      },
+      "position": [
+        2800,
+        180
+      ],
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4
+    },
+    {
+      "id": "b2c3d4e5-0012-4000-8000-000000000012",
+      "name": "Twilio — Avisar dono",
+      "parameters": {
+        "authentication": "genericCredentialType",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "From",
+              "value": "={{ $('Set — Dados da mensagem').item.json.company_number }}"
+            },
+            {
+              "name": "To",
+              "value": "+15550000000"
+            },
+            {
+              "name": "Body",
+              "value": "={{ 'A-LIST — reply needs review. From: ' + $('Set — Dados da mensagem').item.json.caller_phone + '. Intent: ' + $('Set — Intenção').item.json.intent + '. Draft: ' + $('Set — Avaliação').item.json.draft + '. Critic: ' + $('Set — Avaliação').item.json.feedback }}"
+            }
+          ]
+        },
+        "contentType": "form-urlencoded",
+        "genericAuthType": "httpBasicAuth",
+        "method": "POST",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 15000
+        },
+        "sendBody": true,
+        "url": "https://api.twilio.com/2010-04-01/Accounts/ACXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX/Messages.json"
+      },
+      "position": [
+        2520,
+        460
+      ],
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2
+    },
+    {
+      "id": "b2c3d4e5-0013-4000-8000-000000000013",
+      "name": "Sheets — Registrar revisão",
+      "parameters": {
+        "columns": {
+          "mappingMode": "defineBelow",
+          "matchingColumns": [
+            "Telefone"
+          ],
+          "schema": [
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Data",
+              "id": "Data",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Telefone",
+              "id": "Telefone",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Intenção",
+              "id": "Intenção",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Mensagem",
+              "id": "Mensagem",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Resposta",
+              "id": "Resposta",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Status",
+              "id": "Status",
+              "required": false,
+              "type": "string"
+            },
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "Feedback do crítico",
+              "id": "Feedback do crítico",
+              "required": false,
+              "type": "string"
+            }
+          ],
+          "value": {
+            "Data": "={{ $('Set — Dados da mensagem').item.json.date }}",
+            "Feedback do crítico": "={{ $('Set — Avaliação').item.json.feedback }}",
+            "Intenção": "={{ $('Set — Intenção').item.json.intent }}",
+            "Mensagem": "={{ $('Set — Dados da mensagem').item.json.body }}",
+            "Resposta": "={{ $('Set — Avaliação').item.json.draft }}",
+            "Status": "needs human",
+            "Telefone": "={{ $('Set — Dados da mensagem').item.json.caller_phone }}"
+          }
+        },
+        "documentId": {
+          "__rl": true,
+          "cachedResultName": "A-LIST — Conversas",
+          "cachedResultUrl": "",
+          "mode": "id",
+          "value": "COLE_AQUI_O_ID_DA_PLANILHA"
+        },
+        "operation": "append",
+        "options": {},
+        "resource": "sheet",
+        "sheetName": {
+          "__rl": true,
+          "cachedResultName": "Conversas",
+          "cachedResultUrl": "",
+          "mode": "list",
+          "value": "Conversas"
+        }
+      },
+      "position": [
+        2800,
+        460
+      ],
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4
+    }
+  ],
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
